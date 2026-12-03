@@ -707,7 +707,6 @@ function init() {
     level = localStorage.getItem('kti_level') || 'B1';
   } catch(e) {}
   updateApiStatus();
-  if (!apiKey) openSettings();
 }
 
 function updateApiStatus() {
