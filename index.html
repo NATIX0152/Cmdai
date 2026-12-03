@@ -249,7 +249,7 @@
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 10px;
-    max-width: 480px;
+    max-width: 540px;
     margin: 0 auto;
   }
 
@@ -356,6 +356,47 @@
     padding-left: 20px;
   }
   .msg-bubble li { margin-bottom: 4px; }
+
+  .gen-image-wrap {
+    margin: 12px 0;
+    border-radius: 12px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    position: relative;
+    background: var(--cream-warm);
+  }
+  .gen-image-wrap img {
+    display: block;
+    width: 100%;
+    height: auto;
+    min-height: 180px;
+    object-fit: cover;
+  }
+  .gen-image-loading {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 40px 16px;
+    font-size: 13px;
+    color: var(--text-muted);
+  }
+  .gen-image-loading .spinner {
+    width: 18px;
+    height: 18px;
+    border: 2px solid var(--border);
+    border-top-color: var(--red);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .gen-image-caption {
+    font-size: 11px;
+    color: var(--text-muted);
+    padding: 6px 10px;
+    text-align: center;
+    background: var(--cream-warm);
+  }
 
   .typing-indicator {
     display: flex;
@@ -624,6 +665,14 @@
         <span class="suggestion-icon">&#x2705;</span>
         Corriger ce texte d'eleve et donner un feedback
       </button>
+      <button class="suggestion" onclick="useSuggestion(this)">
+        <span class="suggestion-icon">&#x1F3A8;</span>
+        Generer des flashcards visuelles sur les fruits en anglais
+      </button>
+      <button class="suggestion" onclick="useSuggestion(this)">
+        <span class="suggestion-icon">&#x1F5BC;</span>
+        Creer une image pour illustrer une lecon sur Londres
+      </button>
     </div>
   </div>
 </div>
@@ -689,6 +738,13 @@ Fun touches you can include:
 - Occasional British expressions ("Brilliant!", "Jolly good!", "Right then!")
 - References to British culture (tea time, the weather, the Underground, etc.)
 - Literary quotes from Shakespeare, Austen, Dickens when fitting
+
+Image generation:
+- You can generate images! When the teacher asks for an image, illustration, flashcard visual, or picture, include the tag [IMAGE: detailed description in English] in your response.
+- Write the description in English, be detailed and specific (style, colors, composition, subject).
+- Use this for: vocabulary flashcard illustrations, scene illustrations for reading comprehension, visual prompts for speaking activities, cultural illustrations (landmarks, food, traditions), classroom posters, etc.
+- You can include multiple [IMAGE: ...] tags in one response if several images are needed.
+- Always add a short explanation or context around the image for the teacher.
 
 The student level for this session is: LEVEL_PLACEHOLDER
 
@@ -782,6 +838,14 @@ function createWelcome() {
         <span class="suggestion-icon">&#x2705;</span>
         Corriger ce texte d'eleve et donner un feedback
       </button>
+      <button class="suggestion" onclick="useSuggestion(this)">
+        <span class="suggestion-icon">&#x1F3A8;</span>
+        Generer des flashcards visuelles sur les fruits en anglais
+      </button>
+      <button class="suggestion" onclick="useSuggestion(this)">
+        <span class="suggestion-icon">&#x1F5BC;</span>
+        Creer une image pour illustrer une lecon sur Londres
+      </button>
     </div>`;
   return div;
 }
@@ -845,7 +909,14 @@ function removeTypingIndicator() {
 }
 
 function formatContent(text) {
-  let html = text
+  const imageBlocks = [];
+  let cleaned = text.replace(/\[IMAGE:\s*(.+?)\]/g, (_, desc) => {
+    const id = 'img-' + Date.now() + '-' + imageBlocks.length;
+    imageBlocks.push({ id, desc: desc.trim() });
+    return `%%IMG_${imageBlocks.length - 1}%%`;
+  });
+
+  let html = cleaned
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
@@ -859,7 +930,36 @@ function formatContent(text) {
     return '<ul>' + items + '</ul>';
   });
 
+  imageBlocks.forEach((img, i) => {
+    const imgUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(img.desc)}?width=768&height=512&nologo=true&seed=${Date.now() + i}`;
+    const imgHtml = `<div class="gen-image-wrap" id="${img.id}">` +
+      `<div class="gen-image-loading"><div class="spinner"></div> Generation en cours...</div>` +
+      `</div>`;
+    html = html.replace(`%%IMG_${i}%%`, imgHtml);
+    setTimeout(() => loadGenImage(img.id, imgUrl, img.desc), 100);
+  });
+
   return '<p>' + html + '</p>';
+}
+
+function loadGenImage(id, url, desc) {
+  const wrap = document.getElementById(id);
+  if (!wrap) return;
+  const img = new Image();
+  img.onload = () => {
+    wrap.innerHTML = '';
+    img.alt = desc;
+    wrap.appendChild(img);
+    const caption = document.createElement('div');
+    caption.className = 'gen-image-caption';
+    caption.textContent = desc;
+    wrap.appendChild(caption);
+    document.getElementById('chatArea').scrollTop = document.getElementById('chatArea').scrollHeight;
+  };
+  img.onerror = () => {
+    wrap.innerHTML = '<div class="gen-image-loading" style="color:var(--red)">Erreur de generation. Reessayez.</div>';
+  };
+  img.src = url;
 }
 
 async function sendMessage() {
